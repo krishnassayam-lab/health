@@ -1,0 +1,187 @@
+const contract SimpleMedBook {
+    struct Doctor {
+        uint256 id;
+        address wallet;
+        string name;
+        string specialization;
+        uint256 fee;
+        bool isActive;
+        uint256 rating;
+        uint256 totalReviews;
+    }
+
+    struct Appointment {
+        uint256 id;
+        uint256 doctorId;
+        address patient;
+        uint256 date;
+        uint256 fee;
+        bool isCompleted;
+        bool isPaid;
+    }
+
+    mapping(uint256 => Doctor) public doctors;
+    mapping(uint256 => Appointment) public appointments;
+    mapping(address => uint256[]) public patientAppointments;
+    mapping(uint256 => uint256[]) public doctorAppointments;
+    
+    uint256 public nextDoctorId = 1;
+    uint256 public nextAppointmentId = 1;
+    address public owner;
+
+    event DoctorRegistered(uint256 doctorId, string name, string specialization);
+    event AppointmentBooked(uint256 appointmentId, uint256 doctorId, address patient, uint256 fee);
+    event AppointmentCompleted(uint256 appointmentId);
+    event PaymentReleased(uint256 appointmentId, uint256 amount, address doctor);
+
+    modifier onlyOwner() {
+        require(msg.sender == owner, "Only owner can call this");
+        _;
+    }
+
+    modifier onlyDoctor(uint256 doctorId) {
+        require(doctors[doctorId].wallet == msg.sender, "Only doctor can call this");
+        _;
+    }
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function registerDoctor(
+        string memory name,
+        string memory specialization,
+        uint256 fee
+    ) external {
+        require(bytes(name).length > 0, "Name required");
+        require(bytes(specialization).length > 0, "Specialization required");
+        require(fee > 0, "Fee must be greater than 0");
+
+        doctors[nextDoctorId] = Doctor({
+            id: nextDoctorId,
+            wallet: msg.sender,
+            name: name,
+            specialization: specialization,
+            fee: fee,
+            isActive: true,
+            rating: 0,
+            totalReviews: 0
+        });
+
+        emit DoctorRegistered(nextDoctorId, name, specialization);
+        nextDoctorId++;
+    }
+
+    function bookAppointment(uint256 doctorId, uint256 date) external payable {
+        require(doctors[doctorId].id != 0, "Doctor does not exist");
+        require(doctors[doctorId].isActive, "Doctor not active");
+        require(date > block.timestamp, "Date must be in future");
+        require(msg.value == doctors[doctorId].fee, "Incorrect fee amount");
+
+        appointments[nextAppointmentId] = Appointment({
+            id: nextAppointmentId,
+            doctorId: doctorId,
+            patient: msg.sender,
+            date: date,
+            fee: msg.value,
+            isCompleted: false,
+            isPaid: false
+        });
+
+        patientAppointments[msg.sender].push(nextAppointmentId);
+        doctorAppointments[doctorId].push(nextAppointmentId);
+
+        emit AppointmentBooked(nextAppointmentId, doctorId, msg.sender, msg.value);
+        nextAppointmentId++;
+    }
+
+    function completeAppointment(uint256 appointmentId) external {
+        require(appointments[appointmentId].id != 0, "Appointment does not exist");
+        uint256 doctorId = appointments[appointmentId].doctorId;
+        require(doctors[doctorId].wallet == msg.sender, "Only doctor can complete");
+
+        appointments[appointmentId].isCompleted = true;
+        emit AppointmentCompleted(appointmentId);
+    }
+
+    function releasePayment(uint256 appointmentId) external {
+        require(appointments[appointmentId].id != 0, "Appointment does not exist");
+        require(appointments[appointmentId].isCompleted, "Appointment not completed");
+        require(!appointments[appointmentId].isPaid, "Payment already released");
+        require(msg.sender == owner || msg.sender == appointments[appointmentId].patient, 
+                "Only owner or patient can release payment");
+
+        uint256 doctorId = appointments[appointmentId].doctorId;
+        address doctorWallet = doctors[doctorId].wallet;
+        uint256 amount = appointments[appointmentId].fee;
+
+        // Transfer 98% to doctor, 2% platform fee
+        uint256 platformFee = (amount * 2) / 100;
+        uint256 doctorAmount = amount - platformFee;
+
+        payable(doctorWallet).transfer(doctorAmount);
+        payable(owner).transfer(platformFee);
+
+        appointments[appointmentId].isPaid = true;
+        emit PaymentReleased(appointmentId, doctorAmount, doctorWallet);
+    }
+
+    function addReview(uint256 appointmentId, uint256 rating) external {
+        require(rating >= 1 && rating <= 5, "Rating must be 1-5");
+        require(appointments[appointmentId].patient == msg.sender, "Only patient can review");
+        require(appointments[appointmentId].isCompleted, "Appointment must be completed");
+
+        uint256 doctorId = appointments[appointmentId].doctorId;
+        Doctor storage doctor = doctors[doctorId];
+
+        // Update average rating
+        uint256 totalRating = doctor.rating * doctor.totalReviews;
+        doctor.totalReviews++;
+        doctor.rating = (totalRating + rating) / doctor.totalReviews;
+    }
+
+    function toggleDoctorActive(uint256 doctorId) external onlyDoctor(doctorId) {
+        doctors[doctorId].isActive = !doctors[doctorId].isActive;
+    }
+
+    // View functions
+    function getPatientAppointments(address patient) external view returns (uint256[] memory) {
+        return patientAppointments[patient];
+    }
+
+    function getDoctorAppointments(uint256 doctorId) external view returns (uint256[] memory) {
+        return doctorAppointments[doctorId];
+    }
+
+    function getAvailableDoctors() external view returns (uint256[] memory) {
+        uint256[] memory available = new uint256[](nextDoctorId - 1);
+        uint256 count = 0;
+
+        for (uint256 i = 1; i < nextDoctorId; i++) {
+            if (doctors[i].isActive) {
+                available[count] = i;
+                count++;
+            }
+        }
+
+        // Resize array
+        uint256[] memory result = new uint256[](count);
+        for (uint256 i = 0; i < count; i++) {
+            result[i] = available[i];
+        }
+        return result;
+    }
+
+    function getDoctorCount() external view returns (uint256) {
+        return nextDoctorId - 1;
+    }
+
+    function getAppointmentCount() external view returns (uint256) {
+        return nextAppointmentId - 1;
+    }
+
+    // Emergency function for owner
+    function emergencyWithdraw() external onlyOwner {
+        payable(owner).transfer(address(this).balance);
+    }
+}

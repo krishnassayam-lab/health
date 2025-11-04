@@ -1,0 +1,71 @@
+        .activity-logs {
+          padding: 1rem;
+        }
+        .section-header {
+          background: white;
+          padding: 1.5rem;
+          border-radius: 0.5rem;
+          border: 1px solid #e2e8f0;
+          margin-bottom: 1.5rem;
+        }
+        .section-header h2 {
+          margin: 0 0 0.5rem 0;
+          color: #1e293b;
+        }
+        .section-header p {
+          margin: 0 0 1rem 0;
+          color: #64748b;
+        }
+        .records-list {
+          margin-top: 1rem;
+        }
+        .record-card {
+          background: white;
+          padding: 1.5rem;
+          border-radius: 0.5rem;
+          border: 1px solid #e2e8f0;
+          margin-bottom: 1rem;
+        }
+        .record-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          margin-bottom: 1rem;
+        }
+        .record-header h3 {
+          margin: 0;
+          color: #1e293b;
+        }
+        .status-badge {
+          padding: 0.25rem 0.75rem;
+          border-radius: 1rem;
+          font-size: 0.75rem;
+          font-weight: 600;
+        }
+        .status-emergency {
+          background: #fef2f2;
+          color: #dc2626;
+        }
+        .status-viewed {
+          background: #f0f9ff;
+          color: #0369a1;
+        }
+        .status-downloaded {
+          background: #f0fdf4;
+          color: #16a34a;
+        }
+        .status-scheduled {
+          background: #faf5ff;
+          color: #7c3aed;
+        }
+        .status-default {
+          background: #f8fafc;
+          color: #475569;
+        }
+        .record-meta {
+          display: flex;
+          gap: 2rem;
+          margin-bottom: 1rem;
+          color: #64748b;
+          font-size: 0.875rem;
+        }
